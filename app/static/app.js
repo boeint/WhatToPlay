@@ -3,7 +3,7 @@
 import { api } from "./api.js";
 import { confirmDialog, formDialog } from "./dialog.js";
 import { BLANK_GAME, openGamePanel } from "./panel.js";
-import { openPicker } from "./picker.js";
+import { openPicker, started } from "./picker.js";
 import { openStats } from "./stats.js";
 import { devicesDatalist, knownDevices, readStars, starsField } from "./rating.js";
 
@@ -13,6 +13,7 @@ let platforms = [];           // from GET /api/platforms, in display order
 const expanded = new Set();   // franchise ids; collapsed by default on every load
 let query = "";               // search box, normalized (see fold)
 let statusFilter = "all";
+let startedOnly = false;       // show only started franchises (with all their games)
 
 // The chosen sort is a per-device preference, remembered in this browser.
 let sortMode = "az";
@@ -106,6 +107,7 @@ const isFiltering = () => query !== "" || statusFilter !== "all";
 // The games of a franchise that match the search and status filter,
 // or null when the whole franchise should be hidden.
 function visibleGames(f) {
+  if (startedOnly && !started(f)) return null;
   if (!isFiltering()) return f.games;
   const nameMatches = query !== "" && fold(f.name).includes(query);
   const games = f.games.filter((g) => {
@@ -160,7 +162,7 @@ function renderFranchise(f, games = f.games) {
 
 // Redraw one whole franchise block (after adding / deleting games).
 function refreshFranchise(franchise) {
-  if (isFiltering()) return render();   // what's visible may have changed
+  if (isFiltering() || startedOnly) return render();   // what's visible may have changed
   const block = document.querySelector(`.fr[data-franchise="${franchise.id}"]`);
   if (block) block.outerHTML = renderFranchise(franchise);
   renderStats();
@@ -173,7 +175,7 @@ function render() {
     return games === null ? "" : renderFranchise(f, games);
   }).join("");
   app.classList.toggle("filtering", isFiltering());
-  app.classList.toggle("custom-sort", sortMode === "custom" && !isFiltering());
+  app.classList.toggle("custom-sort", sortMode === "custom" && !isFiltering() && !startedOnly);
   app.innerHTML = html || (franchises.length
     ? `<div class="empty">No matches. <button class="btn-ghost" data-action="reset-filters">Reset</button></div>`
     : `<div class="empty"><p>Your backlog is empty.</p>
@@ -195,7 +197,7 @@ function renderStats() {
 
 // Redraw just one game row and its franchise's summary (keeps focus elsewhere intact).
 function refreshGame(franchise, game) {
-  if (isFiltering()) return render();   // the game may no longer match the filter
+  if (isFiltering() || startedOnly) return render();   // it may no longer match the filters
   const row = document.querySelector(`tr[data-game="${game.id}"]`);
   if (row) row.outerHTML = renderGame(game, franchise.games.indexOf(game), franchise.games);
   refreshSummary(franchise);
@@ -376,6 +378,8 @@ async function addFranchise() {
       const created = await withIndicator(() => api.createFranchise({ name, games }));
       franchises.push(created);
       expanded.add(created.id);
+      $("series").value = "all";   // a new franchise isn't started: don't hide it right away
+      startedOnly = false;
       render();
       document.querySelector(`.fr[data-franchise="${created.id}"]`)?.scrollIntoView({ block: "center" });
     },
@@ -605,6 +609,8 @@ document.addEventListener("click", (event) => {
     $("filter").value = "all";
     query = "";
     statusFilter = "all";
+    $("series").value = "all";
+    startedOnly = false;
     render();
   }
 });
@@ -849,6 +855,7 @@ $("search").addEventListener("input", () => {
   searchTimer = setTimeout(() => { query = fold($("search").value); render(); }, 150);
 });
 $("filter").addEventListener("change", () => { statusFilter = $("filter").value; render(); });
+$("series").addEventListener("change", () => { startedOnly = $("series").value === "started"; render(); });
 $("sort").value = sortMode;
 $("sort").addEventListener("change", () => {
   sortMode = $("sort").value;

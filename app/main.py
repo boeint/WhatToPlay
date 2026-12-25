@@ -32,7 +32,7 @@ async def lifespan(app: FastAPI):
     task.cancel()
 
 
-app = FastAPI(title="WhatToPlay", version="1.9.0", lifespan=lifespan)
+app = FastAPI(title="WhatToPlay", version="1.10.0", lifespan=lifespan)
 
 
 @app.middleware("http")

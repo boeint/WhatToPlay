@@ -46,7 +46,9 @@ function candidates() {
     .filter(({ game }) => game && !isUnreleased(game) && game.status !== "playing");
 }
 
-const started = (franchise) => franchise.games.some((g) => g.status === "finished");
+// A franchise you've started: at least one game finished or being played.
+export const started = (franchise) =>
+  franchise.games.some((g) => g.status === "finished" || g.status === "playing");
 
 function matchesFilters({ franchise, game }) {
   if (filters.playOn !== "any" && game.play_on !== filters.playOn) return false;

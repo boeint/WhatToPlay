@@ -92,6 +92,22 @@ def test_search_shows_only_matching_games(page: Page, backlog):
     expect(page.locator('.fr input[data-field="title"]')).to_have_value("A Link to the Past")
 
 
+def test_started_franchises_only(page: Page, backlog, make_franchise):
+    make_franchise("Hades", [{"title": "Hades", "status": "playing"}, {"title": "Hades II"}])
+    make_franchise("Ori", [{"title": "Ori", "status": "skip"}, {"title": "Ori 2"}])
+    load(page)
+    expect(page.locator(".fr")).to_have_count(4)
+    page.locator("#series").select_option("started")        # finished or playing; skipped doesn't count
+    expect(page.locator(".fr")).to_have_count(2)
+    expect(franchise(page, "Zelda").locator("tr[data-game]")).to_have_count(2)   # all its games, not just some
+    expect(franchise(page, "Hades")).to_be_visible()
+    franchise(page, "Hades").locator(".fr-head .caret").click()
+    franchise(page, "Hades").locator('select[data-field="status"]').first.select_option("unplayed")
+    expect(page.locator(".fr")).to_have_count(1)            # no longer started
+    page.locator("#series").select_option("all")
+    expect(page.locator(".fr")).to_have_count(4)
+
+
 # ---------- the detail panel ----------
 
 def test_panel_saves_changes(page: Page, backlog, client):
