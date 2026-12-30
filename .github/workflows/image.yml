@@ -47,9 +47,10 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - run: python -m pip install -r requirements-dev.txt
-      # These downloads sometimes stall: give up after 2 minutes and try again, 3 times at most.
+      # These downloads sometimes stall: stop and try again, 3 times at most. The system packages get
+      # 5 minutes because their server can be slow without being stuck (2 minutes seen); the browser gets 2.
       - name: Install the browser for the page tests
-        timeout-minutes: 14
+        timeout-minutes: 24
         run: |
           retry() {
             for attempt in 1 2 3; do
@@ -63,7 +64,7 @@ jobs:
           # "dpkg --configure -a" repairs an installation that was cut short.
           system_packages() {
             sudo dpkg --configure -a &&
-              sudo timeout -k 10 120 "$(which python)" -m playwright install-deps chromium
+              sudo timeout -k 10 300 "$(which python)" -m playwright install-deps chromium
           }
           retry system_packages
           retry timeout -k 10 120 python -m playwright install chromium
